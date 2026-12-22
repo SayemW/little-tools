@@ -68,6 +68,13 @@ test('timer pauses silently, resumes and resets', async () => {
   assert.equal(await text('#timer-go'), 'Start');
 });
 
+test('timer takes more than 59 seconds', async () => {
+  await setTimer('0', '90');
+  assert.equal(await text('#timer-left'), '1:30');
+  await page.click('#timer-go');
+  assert.equal(await text('#timer-go'), 'Pause');
+});
+
 test('timer asks for a time when set to zero', async () => {
   await setTimer('0', '0');
   await page.click('#timer-go');
@@ -89,7 +96,7 @@ test('tip says who covers the odd cents', async () => {
 });
 
 test('tip shows no numbers for input it cannot read', async () => {
-  for (const [id, bad] of [['#tip-bill', '1,234.50'], ['#tip-percent', 'x'], ['#tip-people', '0'], ['#tip-people', '1.5']]) {
+  for (const [id, bad] of [['#tip-bill', '1,234.50'], ['#tip-bill', '1,234'], ['#tip-bill', '1.234'], ['#tip-percent', 'x'], ['#tip-people', '0'], ['#tip-people', '1.5']]) {
     await page.fill('#tip-bill', '10');
     await page.fill('#tip-percent', '15');
     await page.fill('#tip-people', '2');
