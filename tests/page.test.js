@@ -1,15 +1,18 @@
 // Opens index.html from disk, as a double-click does. Needs Node and Playwright:
-//   node --test
+//   node --test                    (Chromium)
+//   BROWSER=firefox node --test    (or webkit, Safari's engine)
+// Firefox's audio clock needs a sound device, or the two tests that wait for the timer's sound time out.
+// On a machine without one: pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
 
 const url = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 let browser, context, page, errors;
 
-before(async () => { browser = await chromium.launch(); });
+before(async () => { browser = await playwright[process.env.BROWSER || 'chromium'].launch(); });
 after(() => browser.close());
 beforeEach(async () => {
   context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'en-US' });
