@@ -107,3 +107,46 @@ test('notes are there after a reload, and in another tab', async () => {
   await page.reload();
   assert.equal(await page.inputValue('#notes-text'), 'milk\neggs <b>');
 });
+
+const convert = async (kind, amount, from, to) => {
+  await page.selectOption('#units-kind', kind);
+  await page.selectOption('#units-from', { label: from });
+  await page.selectOption('#units-to', { label: to });
+  await page.fill('#units-amount', amount);
+  return text('#units-result');
+};
+
+test('units converts each kind', async () => {
+  for (const [kind, amount, from, to, result] of [
+    ['Length', '5', 'kilometers', 'miles', '3.10686 mi'],
+    ['Length', '1', 'feet', 'inches', '12 in'],
+    ['Length', '1', 'miles', 'millimeters', '1,609,344 mm'],
+    ['Length', '1', 'millimeters', 'miles', '0.000000621371 mi'],
+    ['Weight', '1', 'pounds', 'grams', '453.592 g'],
+    ['Weight', '1', 'stones', 'pounds', '14 lb'],
+    ['Volume', '1', 'gallons', 'cups', '16 cup'],
+    ['Volume', '1', 'tablespoons', 'teaspoons', '3 tsp'],
+    ['Temperature', '100', 'Celsius', 'Fahrenheit', '212 °F'],
+    ['Temperature', '-40', 'Fahrenheit', 'Celsius', '-40 °C'],
+    ['Temperature', '31.999', 'Fahrenheit', 'Celsius', '0 °C'],
+    ['Temperature', '-459.67', 'Fahrenheit', 'Kelvin', '0 K'],
+  ]) assert.equal(await convert(kind, amount, from, to), result, `${amount} ${from}`);
+});
+
+test('units shows the amount as it read it, and swaps', async () => {
+  assert.equal(await convert('Length', '1,5', 'meters', 'centimeters'), '150 cm');
+  assert.equal(await text('#units-given'), '1.5 m =');
+  await page.click('#units-swap');
+  assert.equal(await text('#units-given'), '1.5 cm =');
+  assert.equal(await text('#units-result'), '0.015 m');
+});
+
+test('units shows no number for an amount it cannot use', async () => {
+  for (const [kind, bad] of [['Length', ''], ['Length', 'x'], ['Length', '1,234.5'], ['Length', '-1'],
+    ['Length', '9999999999999'], ['Temperature', '-274']]) {
+    await page.selectOption('#units-kind', kind);
+    await page.fill('#units-amount', bad);
+    assert.equal(await text('#units-result'), '–', `${kind} ${bad}`);
+    assert.notEqual(await text('#units-note'), '');
+  }
+});

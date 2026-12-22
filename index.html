@@ -51,10 +51,28 @@
       <textarea id="notes-text" rows="9" aria-labelledby="notes-title" placeholder="Type anything. It'll be here when you come back."></textarea>
       <p id="notes-note" class="note" role="status">Kept in this browser only.</p>
     </section>
+
+    <section class="card" id="units" aria-labelledby="units-title">
+      <h2 id="units-title"><span aria-hidden="true">📏</span> Unit converter</h2>
+      <div class="row">
+        <label>Amount <input id="units-amount" type="text" inputmode="decimal" autocomplete="off" value="1"></label>
+        <label>Kind <select id="units-kind" autocomplete="off"></select></label>
+      </div>
+      <div class="row">
+        <label>From <select id="units-from" autocomplete="off"></select></label>
+        <label>To <select id="units-to" autocomplete="off"></select></label>
+      </div>
+      <button id="units-swap" type="button">Swap from and to</button>
+      <dl>
+        <div class="each"><dt id="units-given">Result</dt><dd id="units-result">–</dd></div>
+      </dl>
+      <p id="units-note" class="note" role="status"></p>
+    </section>
   </main>
 
   <script src="tools/timer.js"></script>
   <script src="tools/tip.js"></script>
   <script src="tools/notes.js"></script>
+  <script src="tools/units.js"></script>
 </body>
 </html>
