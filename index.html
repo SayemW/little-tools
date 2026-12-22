@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Little tools</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧰</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Little tools</h1>
+    <p>A few small, handy things.</p>
+  </header>
+
+  <main>
+    <section class="card" id="timer" aria-labelledby="timer-title">
+      <h2 id="timer-title"><span aria-hidden="true">⏲️</span> Timer</h2>
+      <form id="timer-form">
+        <div class="row">
+          <label>Minutes <input id="timer-min" type="number" inputmode="numeric" min="0" max="999" step="1" value="5"></label>
+          <label>Seconds <input id="timer-sec" type="number" inputmode="numeric" min="0" max="59" step="1" value="0"></label>
+        </div>
+        <output id="timer-left" class="big" role="timer">5:00</output>
+        <div class="row">
+          <button id="timer-go" type="submit" class="main">Start</button>
+          <button id="timer-reset" type="button">Reset</button>
+        </div>
+      </form>
+      <p id="timer-note" class="note" role="status"></p>
+    </section>
+
+    <section class="card" id="tip" aria-labelledby="tip-title">
+      <h2 id="tip-title"><span aria-hidden="true">🍽️</span> Tip splitter</h2>
+      <label>Bill <input id="tip-bill" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <div class="row">
+        <label>Tip % <input id="tip-percent" type="text" inputmode="decimal" autocomplete="off" value="15"></label>
+        <label>People <input id="tip-people" type="text" inputmode="numeric" autocomplete="off" value="2"></label>
+      </div>
+      <dl>
+        <div><dt>Tip</dt><dd id="tip-tip">–</dd></div>
+        <div><dt>Total</dt><dd id="tip-total">–</dd></div>
+        <div class="each"><dt>Each pays</dt><dd id="tip-each">–</dd></div>
+      </dl>
+      <p id="tip-note" class="note" role="status"></p>
+    </section>
+
+    <section class="card" id="notes" aria-labelledby="notes-title">
+      <h2 id="notes-title"><span aria-hidden="true">📝</span> Notes</h2>
+      <textarea id="notes-text" rows="9" aria-labelledby="notes-title" placeholder="Type anything. It'll be here when you come back."></textarea>
+      <p id="notes-note" class="note" role="status">Kept in this browser only.</p>
+    </section>
+  </main>
+
+  <script src="tools/timer.js"></script>
+  <script src="tools/tip.js"></script>
+  <script src="tools/notes.js"></script>
+</body>
+</html>
