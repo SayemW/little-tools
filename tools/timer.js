@@ -14,7 +14,7 @@
 
   const chosen = () => {
     const whole = (input, max) => Math.min(max, Math.max(0, Math.floor(Number(input.value) || 0)));
-    return (whole(min, 999) * 60 + whole(sec, 59)) * 1000;
+    return (whole(min, 999) * 60 + whole(sec, 999)) * 1000;
   };
 
   const show = (ms) => {
