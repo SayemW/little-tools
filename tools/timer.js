@@ -1,0 +1,112 @@
+// Timer: counts down to a time on the clock, so a slow or hidden tab doesn't make it drift.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const card = $('timer'), min = $('timer-min'), sec = $('timer-sec');
+  const left = $('timer-left'), go = $('timer-go'), note = $('timer-note');
+  const pageTitle = document.title;
+
+  let state = 'ready'; // ready, running, paused or done
+  let endsAt = 0;      // when running: ms, on the clock
+  let remaining = 0;   // when paused: ms
+  let ticking = null;
+  let audio = null;
+  let chime = null;    // { at, notes }: the sound, already booked on the audio clock
+
+  const chosen = () => {
+    const whole = (input, max) => Math.min(max, Math.max(0, Math.floor(Number(input.value) || 0)));
+    return (whole(min, 999) * 60 + whole(sec, 59)) * 1000;
+  };
+
+  const show = (ms) => {
+    const s = Math.ceil(ms / 1000);
+    left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    document.title = state === 'running' ? `${left.textContent} · ${pageTitle}` : pageTitle;
+  };
+
+  // Browsers slow a hidden tab's timers to as little as once a minute, but not the audio clock,
+  // so the sound is booked when the countdown starts. Sound may only start from a tap, too.
+  const bookChime = (seconds) => {
+    cancelChime();
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    audio ||= new Audio();
+    audio.resume();
+    const at = audio.currentTime + seconds;
+    const notes = [];
+    for (let round = 0; round < 4; round++) {
+      [659, 784, 1047].forEach((pitch, i) => {
+        const start = at + round * 1.1 + i * 0.18;
+        const tone = audio.createOscillator(), volume = audio.createGain();
+        tone.frequency.value = pitch;
+        volume.gain.setValueAtTime(0, start);
+        volume.gain.linearRampToValueAtTime(0.35, start + 0.02);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + 0.6);
+        tone.connect(volume).connect(audio.destination);
+        tone.start(start);
+        tone.stop(start + 0.65);
+        notes.push(tone);
+      });
+    }
+    chime = { at, notes };
+  };
+
+  const cancelChime = () => {
+    chime?.notes.forEach((tone) => { tone.stop(); tone.disconnect(); });
+    chime = null;
+  };
+
+  const set = (next, message = '') => {
+    state = next;
+    clearInterval(ticking);
+    if (state === 'running') ticking = setInterval(tick, 200);
+    card.classList.toggle('done', state === 'done');
+    min.disabled = sec.disabled = state === 'running' || state === 'paused';
+    go.textContent = { ready: 'Start', running: 'Pause', paused: 'Resume', done: 'Stop' }[state];
+    note.textContent = message;
+  };
+
+  const tick = () => {
+    const ms = endsAt - Date.now();
+    if (ms > 0) return show(ms);
+    set('done', "Time's up!");
+    show(0);
+    // The audio clock stops while a phone or laptop sleeps: if it's behind, ring now.
+    if (chime && chime.at - audio.currentTime > 0.5) bookChime(0);
+  };
+
+  const run = (ms) => {
+    endsAt = Date.now() + ms;
+    bookChime(ms / 1000);
+    set('running');
+    show(ms);
+  };
+
+  const reset = () => {
+    cancelChime();
+    set('ready');
+    show(chosen());
+  };
+
+  $('timer-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (state === 'running') {
+      remaining = Math.max(0, endsAt - Date.now());
+      cancelChime();
+      set('paused', 'Paused.');
+      show(remaining);
+    } else if (state === 'paused') {
+      run(remaining);
+    } else if (state === 'done') {
+      reset();
+    } else if (chosen() > 0) {
+      run(chosen());
+    } else {
+      note.textContent = 'Set a time first.';
+    }
+  });
+
+  $('timer-reset').addEventListener('click', reset);
+  [min, sec].forEach((input) => input.addEventListener('input', reset));
+  document.addEventListener('visibilitychange', () => { if (state === 'running') tick(); });
+  reset();
+})();
