@@ -60,7 +60,7 @@ h2 { margin: 0; font-size: 1.25rem; }
 label { display: block; color: var(--soft); font-size: .9rem; }
 
 /* 1rem text or larger: iPhones zoom in on smaller fields. */
-input, textarea {
+input, select, textarea {
   display: block;
   width: 100%;
   margin-top: .25rem;
@@ -72,6 +72,9 @@ input, textarea {
   font: inherit;
   font-size: 1.1rem;
 }
+
+/* As tall as an input, with its text in line: browsers pad it a little themselves. */
+select { min-height: 2.975rem; padding-inline: .5rem; }
 
 textarea { flex: 1; margin: 0; resize: vertical; }
 
@@ -105,7 +108,7 @@ dl { margin: 0; }
 dl div { display: flex; justify-content: space-between; align-items: baseline; padding: .25rem 0; }
 dt { color: var(--soft); }
 dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.each { margin-top: .25rem; border-top: 1px solid var(--line); }
-.each dd { font-size: 1.75rem; font-weight: 700; }
+.each { gap: .75rem; margin-top: .25rem; border-top: 1px solid var(--line); }
+.each dd { font-size: 1.75rem; font-weight: 700; text-align: right; }
 
 .note { min-height: 1.5em; margin: 0; color: var(--soft); font-size: .9rem; }
