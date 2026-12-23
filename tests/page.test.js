@@ -55,9 +55,16 @@ test('timer counts down, ends and plays its sound', async () => {
 
 test('timer pauses silently, resumes and resets', async () => {
   await setTimer('0', '2');
-  await page.click('#timer-go');
-  await page.waitForTimeout(500);
-  await page.click('#timer-go');
+  // Browsers allow sound only after a real click. Start and Pause are then pressed inside the page:
+  // on a busy machine, a click sent from here can land after the timer has ended, and press Stop.
+  await page.click('h1');
+  await page.evaluate(async () => {
+    const go = document.querySelector('#timer-go');
+    go.click();
+    await new Promise((done) => setTimeout(done, 500));
+    go.click();
+  });
+  assert.equal(await text('#timer-note'), 'Paused.');
   const paused = await text('#timer-left');
   await page.waitForTimeout(2500);
   assert.equal(await text('#timer-left'), paused);
