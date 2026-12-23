@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+      # A fixed version, so a new Playwright cannot break a pull request that did not change anything.
+      - name: Install Playwright and the browser
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Start a silent sound device, which Firefox needs for the timer's sound
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+      - run: node --test
+        env:
+          BROWSER: ${{ matrix.browser }}
