@@ -18,4 +18,5 @@ It should look friendly and work on a phone.
 2. Put its code in `tools/NAME.js`, wrapped in `(() => { ... })();`, and add its `<script>` tag.
    Plain scripts, not modules: browsers block modules on a page opened from disk.
 3. Add tests to `tests/page.test.js`. With Node and Playwright installed, `node --test` runs
-   them. The page itself needs neither.
+   them. The page itself needs neither. GitHub runs them in Chromium, Firefox and WebKit on every
+   pull request.
