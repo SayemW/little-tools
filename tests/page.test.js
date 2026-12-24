@@ -164,3 +164,51 @@ test('units shows no number for an amount it cannot use', async () => {
     assert.notEqual(await text('#units-note'), '');
   }
 });
+
+const daysBetween = async (from, to) => {
+  await page.fill('#days-from', from);
+  await page.fill('#days-to', to);
+  return [await text('#days-result'), await text('#days-weeks'), await text('#days-weekdays')];
+};
+
+test('days counts days, weeks and weekdays', async () => {
+  for (const [from, to, ...counts] of [
+    ['2026-12-24', '2026-12-24', '0 days', '0 days', '0 days'],
+    ['2026-12-24', '2026-12-25', '1 day', '1 day', '1 day'],
+    ['2026-12-25', '2026-12-28', '3 days', '3 days', '1 day'], // Friday to Monday
+    ['2026-12-26', '2026-12-28', '2 days', '2 days', '0 days'], // a weekend
+    ['2028-02-01', '2028-03-01', '29 days', '4 weeks and 1 day', '21 days'], // a leap year
+    ['1969-12-29', '1970-01-12', '14 days', '2 weeks', '10 days'],
+    ['2000-01-01', '2026-01-01', '9,497 days', '1,356 weeks and 5 days', '6,783 days'],
+  ]) assert.deepEqual(await daysBetween(from, to), counts, `${from} to ${to}`);
+});
+
+test('days counts back when To is before From', async () => {
+  assert.equal((await daysBetween('2026-12-28', '2026-12-25'))[0], '3 days');
+  assert.match(await text('#days-note'), /before From/);
+});
+
+test('days shows no numbers until both dates are there', async () => {
+  assert.equal(await text('#days-result'), '–');
+  for (const to of ['', '0002-12-25']) {
+    await daysBetween('2026-12-24', '2026-12-25');
+    assert.deepEqual(await daysBetween('2026-12-24', to), ['–', '–', '–'], to);
+    assert.match(await text('#days-note'), /Pick both dates/);
+  }
+});
+
+test('days starts from today where you are, and a clock change adds no day', async () => {
+  // 11:30 UTC on 24 December is already the 25th in Auckland, where clocks change on 4 April 2027.
+  const far = await browser.newContext({ timezoneId: 'Pacific/Auckland', locale: 'en-US' });
+  try {
+    const there = await far.newPage();
+    await there.clock.setFixedTime(new Date('2026-12-24T11:30:00Z'));
+    await there.goto(url);
+    assert.equal(await there.inputValue('#days-from'), '2026-12-25');
+    await there.fill('#days-from', '2027-04-03');
+    await there.fill('#days-to', '2027-04-05');
+    assert.equal(await there.locator('#days-result').textContent(), '2 days');
+  } finally {
+    await far.close();
+  }
+});
