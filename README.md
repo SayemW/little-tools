@@ -9,6 +9,7 @@ The tools:
 - a tip splitter: the bill, the tip and how many people
 - a notes pad that remembers what you typed
 - a unit converter: length, weight, temperature and volume
+- the days between two dates, also in weeks and in weekdays
 
 It should look friendly and work on a phone.
 

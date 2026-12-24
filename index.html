@@ -68,11 +68,24 @@
       </dl>
       <p id="units-note" class="note" role="status"></p>
     </section>
+
+    <section class="card" id="days" aria-labelledby="days-title">
+      <h2 id="days-title"><span aria-hidden="true">📅</span> Days between dates</h2>
+      <label>From <input id="days-from" type="date" min="1000-01-01" max="9999-12-31" autocomplete="off"></label>
+      <label>To <input id="days-to" type="date" min="1000-01-01" max="9999-12-31" autocomplete="off"></label>
+      <dl>
+        <div><dt>In weeks</dt><dd id="days-weeks">–</dd></div>
+        <div><dt>Monday to Friday</dt><dd id="days-weekdays">–</dd></div>
+        <div class="each"><dt>Between</dt><dd id="days-result">–</dd></div>
+      </dl>
+      <p id="days-note" class="note" role="status"></p>
+    </section>
   </main>
 
   <script src="tools/timer.js"></script>
   <script src="tools/tip.js"></script>
   <script src="tools/notes.js"></script>
   <script src="tools/units.js"></script>
+  <script src="tools/days.js"></script>
 </body>
 </html>
