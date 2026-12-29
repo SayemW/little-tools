@@ -5,17 +5,25 @@
   const note = document.getElementById('notes-note');
   const cantSave = "This browser isn't saving notes, so copy them before you close the page.";
 
-  try {
-    text.value = localStorage.getItem(KEY) ?? '';
-  } catch {
-    note.textContent = cantSave;
-  }
+  // Whether the last save failed: what's in the field is then nowhere else.
+  let unsaved = false;
+
+  const load = () => {
+    try {
+      text.value = localStorage.getItem(KEY) ?? '';
+    } catch {
+      note.textContent = cantSave;
+    }
+  };
+  load();
 
   text.addEventListener('input', () => {
     try {
       localStorage.setItem(KEY, text.value);
+      unsaved = false;
       note.textContent = 'Saved in this browser.';
     } catch {
+      unsaved = true;
       note.textContent = cantSave;
     }
   });
@@ -53,6 +61,12 @@
 
   // Typed in another tab: show it here too, so this tab doesn't save over it with old text.
   window.addEventListener('storage', (event) => {
-    if (event.key === KEY || event.key === null) text.value = event.newValue ?? '';
+    if (event.key !== KEY && event.key !== null) return;
+    text.value = event.newValue ?? '';
+    unsaved = false;
   });
+
+  // After Back, the browser can show the page as it was left, without running this script again.
+  // What another tab saved in the meantime wasn't announced here, so read it now.
+  window.addEventListener('pageshow', (event) => { if (event.persisted && !unsaved) load(); });
 })();
