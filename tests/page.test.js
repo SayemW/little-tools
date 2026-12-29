@@ -548,7 +548,11 @@ test('pick remembers the choices after a reload, and in another tab', async () =
   await page.fill('#pick-list', 'Ana\nBen\nCleo <b>');
   await other.waitForFunction(() => document.querySelector('#pick-list').value === 'Ana\nBen\nCleo <b>');
   assert.equal(await other.locator('#pick-result').textContent(), '–', 'the pick came from the old list');
-  await page.fill('#notes-text', 'milk'); // another tool's save leaves the list alone
+  // Another tool's save in the other tab leaves the list alone. It's saved without typing: with two tabs open,
+  // Firefox can send typed text to the field that had the focus before.
+  await other.evaluate(() => localStorage.setItem('little-tools.notes', 'milk'));
+  await page.waitForFunction(() => document.querySelector('#notes-text').value === 'milk');
+  assert.equal(await page.inputValue('#pick-list'), 'Ana\nBen\nCleo <b>');
   await page.reload();
   assert.equal(await page.inputValue('#pick-list'), 'Ana\nBen\nCleo <b>');
   assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', '']);
