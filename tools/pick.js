@@ -5,6 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const list = $('pick-list'), result = $('pick-result'), note = $('pick-note');
   let picks = 0;
+  // Whether the last save failed: what's in the list is then nowhere else.
+  let unsaved = false;
 
   const clear = () => {
     picks = 0;
@@ -12,9 +14,18 @@
     note.textContent = '';
   };
 
-  try {
-    list.value = localStorage.getItem(KEY) ?? '';
-  } catch { /* It picks just as well without, but the list is gone after a reload. */ }
+  const show = (saved) => {
+    if (saved === list.value) return;
+    list.value = saved;
+    clear();
+  };
+
+  const load = () => {
+    try {
+      show(localStorage.getItem(KEY) ?? '');
+    } catch { /* It picks just as well without, but the list is gone after a reload. */ }
+  };
+  load();
 
   $('pick-go').addEventListener('click', () => {
     const choices = list.value.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -34,14 +45,19 @@
     clear();
     try {
       localStorage.setItem(KEY, list.value);
+      unsaved = false;
       note.textContent = 'Saved in this browser.';
-    } catch { /* As above. */ }
+    } catch { unsaved = true; /* As above. */ }
   });
 
   // Typed in another tab: show it here too, so this tab doesn't save over it with an old list.
   window.addEventListener('storage', (event) => {
     if (event.key !== KEY && event.key !== null) return;
-    list.value = event.newValue ?? '';
-    clear();
+    show(event.newValue ?? '');
+    unsaved = false;
   });
+
+  // After Back, the browser can show the page as it was left, without running this script again.
+  // What another tab saved in the meantime wasn't announced here, so read it now.
+  window.addEventListener('pageshow', (event) => { if (event.persisted && !unsaved) load(); });
 })();
