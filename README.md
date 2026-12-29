@@ -10,6 +10,7 @@ The tools:
 - a notes pad that remembers what you typed, and copies it or saves it as a file
 - a unit converter: length, weight, temperature and volume
 - the days between two dates, also in weeks and in weekdays
+- pick one for me: one of the choices you type, at random
 
 It should look friendly and work on a phone.
 
