@@ -4,13 +4,19 @@
   const bill = $('tip-bill'), percent = $('tip-percent'), people = $('tip-people');
 
   // Takes 12.50 and 12,50. Anything else is NaN, not a guess.
-  const number = (input) => {
-    const text = input.value.trim().replace(',', '.');
-    return /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
-  };
+  const decimal = (input) => input.value.trim().replace(',', '.');
+  const number = (text) => /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
 
   // A third decimal in a bill is most likely a thousand, as in 1,234 or 1.234: ask, don't guess.
-  const billCents = () => (/[.,]\d{3}/.test(bill.value) ? NaN : Math.round(number(bill) * 100));
+  const billCents = () => (/[.,]\d{3}/.test(bill.value) ? NaN : Math.round(number(decimal(bill)) * 100));
+
+  // Keep the percentage exact so a tip of 34.5 cents rounds up to 35 cents.
+  const roundedTip = (cents, rate) => {
+    const [whole, fraction = ''] = rate.split('.');
+    const divisor = 100n * 10n ** BigInt(fraction.length);
+    const scaledTip = BigInt(cents) * BigInt(whole + fraction);
+    return Number((scaledTip + divisor / 2n) / divisor);
+  };
 
   const money = (cents) => (cents / 100).toLocaleString(undefined, {
     minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -25,11 +31,11 @@
   };
 
   const update = () => {
-    const cents = billCents(), rate = number(percent), count = number(people);
-    let note = problem(cents, rate, count);
+    const cents = billCents(), rate = decimal(percent), count = number(decimal(people));
+    let note = problem(cents, number(rate), count);
     let tip = '–', total = '–', each = '–';
     if (!note) {
-      const tipCents = Math.round(cents * rate / 100);
+      const tipCents = roundedTip(cents, rate);
       const all = cents + tipCents;
       const over = all % count;
       tip = money(tipCents);
