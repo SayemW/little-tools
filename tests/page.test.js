@@ -54,6 +54,20 @@ test('timer counts down, ends and plays its sound', async () => {
   assert.equal(await text('#timer-left'), '0:02');
 });
 
+test('timer counts down in the tab title, and says there that it is up until Stop', async () => {
+  await setTimer('0', '1');
+  assert.equal(await page.title(), 'Little tools');
+  // Pressed and read inside the page, after a real click: see the next test.
+  await page.click('h1');
+  assert.equal(await page.evaluate(() => {
+    document.querySelector('#timer-go').click();
+    return document.title;
+  }), '0:01 · Little tools');
+  await page.waitForFunction(() => document.title === "Time's up! · Little tools");
+  await page.click('#timer-go');
+  assert.equal(await page.title(), 'Little tools');
+});
+
 test('timer pauses silently, resumes and resets', async () => {
   await setTimer('0', '2');
   // Browsers allow sound only after a real click. Start and Pause are then pressed inside the page:
