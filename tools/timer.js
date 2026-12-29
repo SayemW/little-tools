@@ -11,7 +11,8 @@
   let ticking = null;
   let audio = null;
   let chime = null;    // { at, notes }: the sound, already booked on the audio clock
-  let awake = null;    // when running: a promise of the lock that keeps the screen on, or of null
+  let awake = null;    // when running or ringing: a promise of the lock that keeps the screen on, or of null
+  let ringing = null;  // when done: lets the screen sleep once the sound is over
 
   const chosen = () => {
     const whole = (input, max) => Math.min(max, Math.max(0, Math.floor(Number(input.value) || 0)));
@@ -63,10 +64,10 @@
     const asked = awake = navigator.wakeLock?.request('screen').catch(() => null);
     const lock = await asked;
     // The answer can come after Pause or Reset. letSleep has then let this lock go already.
-    if (!lock || awake !== asked) return;
+    if (!lock || awake !== asked || state !== 'running') return;
     note.textContent = 'Keeping the screen on.';
     // The browser can take it back, as when the battery runs low.
-    lock.onrelease = () => { if (awake === asked) note.textContent = ''; };
+    lock.onrelease = () => { if (awake === asked && state === 'running') note.textContent = ''; };
   };
 
   const letSleep = () => {
@@ -78,7 +79,11 @@
     state = next;
     clearInterval(ticking);
     if (state === 'running') ticking = setInterval(tick, 200);
-    if (state === 'running') keepAwake(); else letSleep();
+    clearTimeout(ringing);
+    if (state === 'running') keepAwake();
+    // The sound takes 4.3 seconds, and may start up to half a second late.
+    else if (state === 'done') ringing = setTimeout(letSleep, 5000);
+    else letSleep();
     card.classList.toggle('done', state === 'done');
     min.disabled = sec.disabled = state === 'running' || state === 'paused';
     go.textContent = { ready: 'Start', running: 'Pause', paused: 'Resume', done: 'Stop' }[state];

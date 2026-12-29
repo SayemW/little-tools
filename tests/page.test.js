@@ -95,7 +95,7 @@ const fakeLock = (late = false) => page.evaluate((late) => {
   window.answers = [];
   const request = () => new Promise((resolve) => {
     const answer = () => {
-      const lock = { release: async () => { locks.delete(lock); } };
+      const lock = { release: async () => { locks.delete(lock); window.playedAtRelease = window.played; } };
       locks.add(lock);
       resolve(lock);
     };
@@ -126,6 +126,26 @@ test('timer keeps the screen on only while it runs', async () => {
   await held(1);
   await page.waitForFunction(() => document.querySelector('#timer-note').textContent === "Time's up!");
   await held(0);
+  assert.equal(await page.evaluate(() => window.playedAtRelease), 12, 'held until the whole sound has played');
+  assert.equal(await text('#timer-note'), "Time's up!");
+});
+
+test('timer lets the screen sleep at once when its sound is stopped', async () => {
+  await fakeLock();
+  await setTimer('0', '1');
+  await page.click('#timer-go');
+  // Stop is pressed inside the page, as soon as the timer ends: a click from here could come after the sound.
+  const [ringing, stopped] = await page.evaluate(() => new Promise((done) => {
+    const go = document.querySelector('#timer-go');
+    new MutationObserver((_, watch) => {
+      if (go.textContent !== 'Stop') return;
+      watch.disconnect();
+      const before = locks.size;
+      go.click();
+      setTimeout(() => done([before, locks.size]), 50);
+    }).observe(go, { childList: true });
+  }));
+  assert.deepEqual([ringing, stopped], [1, 0]);
 });
 
 test('timer lets go of a screen lock that comes too late', async () => {
