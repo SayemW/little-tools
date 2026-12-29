@@ -37,10 +37,18 @@
   };
 
   // Today where you are, which can be another day than in UTC.
-  const now = new Date();
-  from.valueAsNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const startToday = () => {
+    const now = new Date();
+    from.valueAsNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    update();
+  };
+
+  // A tab can stay open for days, so From moves on to the new today, unless you've changed it.
+  let changed = false;
+  ['input', 'change'].forEach((type) => from.addEventListener(type, () => { changed = true; }));
+  document.addEventListener('visibilitychange', () => { if (!changed && !document.hidden) startToday(); });
 
   // Some browsers send only one of these when a date is picked.
   [from, to].forEach((input) => ['input', 'change'].forEach((type) => input.addEventListener(type, update)));
-  update();
+  startToday();
 })();
