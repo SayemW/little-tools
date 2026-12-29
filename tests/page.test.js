@@ -656,15 +656,16 @@ test('pick remembers the choices after a reload, and in another tab', async () =
   assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', '']);
 });
 
-test('pick works when nothing can be saved, and does not say it was', async () => {
+test('pick warns when choices cannot be saved and still picks', async () => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } });
   });
   await page.reload();
   await page.fill('#pick-list', 'Ana\nBen');
-  assert.equal(await text('#pick-note'), '');
+  assert.equal(await text('#pick-note'), "This browser couldn't save your choices.");
   await page.click('#pick-go');
   assert.match(await text('#pick-result'), /^(Ana|Ben)$/);
+  assert.equal(await text('#pick-note'), "Pick 1, from 2 choices. This browser couldn't save your choices.");
 });
 
 test('pick shows markup as text, and a long choice fits a phone', async () => {
