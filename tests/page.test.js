@@ -359,6 +359,22 @@ test('tip says who covers the odd cents', async () => {
   assert.equal(await text('#tip-note'), '1 of you pays 0.01 more, to make the total.');
 });
 
+test('tip explains the limits and accepts both maximums', async () => {
+  await page.fill('#tip-bill', '100');
+  await page.fill('#tip-people', '1001');
+  assert.match(await text('#tip-note'), /1 to 1000/);
+  assert.equal(await text('#tip-each'), '–');
+
+  await page.fill('#tip-people', '1000');
+  await page.fill('#tip-percent', '1000.01');
+  assert.match(await text('#tip-note'), /0 to 1000/);
+  assert.equal(await text('#tip-each'), '–');
+
+  await page.fill('#tip-percent', '1000');
+  assert.equal(await text('#tip-note'), '');
+  assert.equal(await text('#tip-each'), '1.10');
+});
+
 test('tip shows no numbers for input it cannot read', async () => {
   for (const [id, bad] of [['#tip-bill', '1,234.50'], ['#tip-bill', '1,234'], ['#tip-bill', '1.234'], ['#tip-percent', 'x'], ['#tip-people', '0'], ['#tip-people', '1.5']]) {
     await page.fill('#tip-bill', '10');
