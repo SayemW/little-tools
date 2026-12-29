@@ -376,3 +376,43 @@ test('days starts from today where you are, and a clock change adds no day', asy
     await far.close();
   }
 });
+
+test('pick chooses each line alike, skips empty lines and counts the picks', async () => {
+  await page.fill('#pick-list', 'Ana\n\n  Ben \n   \nCleo\n');
+  const seen = await page.evaluate(() => {
+    // Evenly spread numbers in place of random ones, so each choice should come up equally often.
+    let i = 0;
+    Math.random = () => (i++ % 300) / 300;
+    const counts = {};
+    for (let n = 0; n < 300; n++) {
+      document.querySelector('#pick-go').click();
+      const name = document.querySelector('#pick-result').textContent;
+      counts[name] = (counts[name] || 0) + 1;
+    }
+    return counts;
+  });
+  assert.deepEqual(seen, { Ana: 100, Ben: 100, Cleo: 100 });
+  assert.equal(await text('#pick-note'), 'Pick 300, from 3 choices.');
+});
+
+test('pick asks for two choices, and forgets the pick when the list changes', async () => {
+  for (const few of ['', ' \n ', 'Ana\n\n']) {
+    await page.fill('#pick-list', few);
+    await page.click('#pick-go');
+    assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', 'Type at least two choices, one per line.']);
+  }
+  await page.fill('#pick-list', 'Ana\nBen');
+  await page.click('#pick-go');
+  assert.match(await text('#pick-result'), /^(Ana|Ben)$/);
+  assert.equal(await text('#pick-note'), 'Pick 1, from 2 choices.');
+  await page.fill('#pick-list', 'Ana\nBen\nCleo');
+  assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', '']);
+});
+
+test('pick shows markup as text, and a long choice fits a phone', async () => {
+  const long = `<b>${'x'.repeat(200)}</b>`;
+  await page.fill('#pick-list', `${long}\n${long}`);
+  await page.click('#pick-go');
+  assert.equal(await text('#pick-result'), long);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});

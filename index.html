@@ -84,6 +84,16 @@
       </dl>
       <p id="days-note" class="note" role="status"></p>
     </section>
+
+    <section class="card" id="pick" aria-labelledby="pick-title">
+      <h2 id="pick-title"><span aria-hidden="true">🎲</span> Pick one for me</h2>
+      <textarea id="pick-list" rows="5" autocomplete="off" aria-label="Choices, one per line" placeholder="Type the choices, one per line."></textarea>
+      <button id="pick-go" type="button" class="main">Pick one</button>
+      <dl>
+        <div class="each"><dt>Picked</dt><dd><output id="pick-result">–</output></dd></div>
+      </dl>
+      <p id="pick-note" class="note" role="status"></p>
+    </section>
   </main>
 
   <script src="tools/timer.js"></script>
@@ -91,5 +101,6 @@
   <script src="tools/notes.js"></script>
   <script src="tools/units.js"></script>
   <script src="tools/days.js"></script>
+  <script src="tools/pick.js"></script>
 </body>
 </html>
