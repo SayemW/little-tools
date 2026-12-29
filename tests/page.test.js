@@ -88,6 +88,72 @@ test('timer asks for a time when set to zero', async () => {
   assert.equal(await text('#timer-note'), 'Set a time first.');
 });
 
+// A stand-in for the browser's screen lock, which headless Chromium refuses. `locks` has those held.
+// With `late`, each request waits in `answers` until the test calls it.
+const fakeLock = (late = false) => page.evaluate((late) => {
+  window.locks = new Set();
+  window.answers = [];
+  const request = () => new Promise((resolve) => {
+    const answer = () => {
+      const lock = { release: async () => { locks.delete(lock); } };
+      locks.add(lock);
+      resolve(lock);
+    };
+    if (late) answers.push(answer); else answer();
+  });
+  Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+}, late);
+const held = (n) => page.waitForFunction((count) => locks.size === count, n);
+
+test('timer keeps the screen on only while it runs', async () => {
+  await fakeLock();
+  await setTimer('5', '0');
+  await held(0);
+  await page.click('#timer-go');
+  await held(1);
+  assert.equal(await text('#timer-note'), 'Keeping the screen on.');
+  await page.click('#timer-go'); // Pause
+  await held(0);
+  await page.click('#timer-go'); // Resume
+  await held(1);
+  // The browser drops the lock while the page is hidden. This is the page coming back.
+  await page.evaluate(() => { locks.clear(); document.dispatchEvent(new Event('visibilitychange')); });
+  await held(1);
+  await page.click('#timer-reset');
+  await held(0);
+  await setTimer('0', '1');
+  await page.click('#timer-go');
+  await held(1);
+  await page.waitForFunction(() => document.querySelector('#timer-note').textContent === "Time's up!");
+  await held(0);
+});
+
+test('timer lets go of a screen lock that comes too late', async () => {
+  await fakeLock(true);
+  await page.click('#timer-go');
+  await page.click('#timer-go'); // Pause
+  await page.click('#timer-go'); // Resume: a second request, with the first still unanswered
+  await page.evaluate(() => answers.forEach((answer) => answer()));
+  await held(1);
+  await page.click('#timer-reset');
+  await held(0);
+  await page.click('#timer-go');
+  await page.click('#timer-reset');
+  await page.evaluate(() => answers.at(-1)());
+  await held(0);
+  assert.equal(await text('#timer-note'), '');
+});
+
+test('timer runs when the browser refuses to keep the screen on', async () => {
+  await page.evaluate(() => {
+    const request = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  await setTimer('0', '1');
+  await page.click('#timer-go');
+  await page.waitForFunction(() => document.querySelector('#timer-note').textContent === "Time's up!");
+});
+
 test('tip splits evenly, and takes a comma', async () => {
   await page.fill('#tip-bill', '80,00');
   assert.deepEqual([await text('#tip-tip'), await text('#tip-total'), await text('#tip-each')], ['12.00', '92.00', '46.00']);

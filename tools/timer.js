@@ -11,6 +11,7 @@
   let ticking = null;
   let audio = null;
   let chime = null;    // { at, notes }: the sound, already booked on the audio clock
+  let awake = null;    // when running: a promise of the lock that keeps the screen on, or of null
 
   const chosen = () => {
     const whole = (input, max) => Math.min(max, Math.max(0, Math.floor(Number(input.value) || 0)));
@@ -55,10 +56,29 @@
     chime = null;
   };
 
+  // A phone that locks its screen puts the page to sleep, and the timer then rings late.
+  // Some browsers have no such lock, or refuse it, as in battery saver: the timer runs without it.
+  const keepAwake = async () => {
+    letSleep();
+    const asked = awake = navigator.wakeLock?.request('screen').catch(() => null);
+    const lock = await asked;
+    // The answer can come after Pause or Reset. letSleep has then let this lock go already.
+    if (!lock || awake !== asked) return;
+    note.textContent = 'Keeping the screen on.';
+    // The browser can take it back, as when the battery runs low.
+    lock.onrelease = () => { if (awake === asked) note.textContent = ''; };
+  };
+
+  const letSleep = () => {
+    awake?.then((lock) => lock?.release());
+    awake = null;
+  };
+
   const set = (next, message = '') => {
     state = next;
     clearInterval(ticking);
     if (state === 'running') ticking = setInterval(tick, 200);
+    if (state === 'running') keepAwake(); else letSleep();
     card.classList.toggle('done', state === 'done');
     min.disabled = sec.disabled = state === 'running' || state === 'paused';
     go.textContent = { ready: 'Start', running: 'Pause', paused: 'Resume', done: 'Stop' }[state];
@@ -107,6 +127,10 @@
 
   $('timer-reset').addEventListener('click', reset);
   [min, sec].forEach((input) => input.addEventListener('input', reset));
-  document.addEventListener('visibilitychange', () => { if (state === 'running') tick(); });
+  document.addEventListener('visibilitychange', () => {
+    if (state === 'running') tick();
+    // The browser drops the lock when the page is hidden, so take it again on coming back.
+    if (state === 'running' && !document.hidden) keepAwake();
+  });
   reset();
 })();
