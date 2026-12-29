@@ -144,13 +144,17 @@
     showRunning();
   };
 
-  const tick = () => {
-    const ms = endsAt - Date.now();
-    if (ms > 0) return show(ms);
+  const finish = () => {
     set('done', "Time's up!");
     show(0);
     // The audio clock stops while a phone or laptop sleeps: if it's behind, ring now.
     if (chime && chime.at - audio.currentTime > 0.5) bookChime(0);
+  };
+
+  const tick = () => {
+    const ms = endsAt - Date.now();
+    if (ms > 0) show(ms);
+    else finish();
   };
 
   const run = (ms) => {
@@ -198,7 +202,9 @@
   $('timer-form').addEventListener('submit', (event) => {
     event.preventDefault();
     if (state === 'running') {
-      remaining = Math.max(0, endsAt - Date.now());
+      const ms = endsAt - Date.now();
+      if (ms <= 0) return finish();
+      remaining = ms;
       cancelChime();
       set('paused', 'Paused.');
       show(remaining);
