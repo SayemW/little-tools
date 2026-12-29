@@ -348,6 +348,44 @@ test('notes are there after a reload, and in another tab', async () => {
   assert.equal(await page.inputValue('#notes-text'), 'milk\neggs <b>');
 });
 
+test('notes and choices changed in another tab are there after Back, not the old ones', async () => {
+  await page.fill('#notes-text', 'old');
+  await page.fill('#pick-list', 'old\nlist');
+  await page.goto(new URL('style.css', url).href);
+  const other = await context.newPage();
+  await other.goto(url);
+  await other.evaluate(() => {
+    for (const [field, value] of [['#notes-text', 'new'], ['#pick-list', 'new\nlist']]) {
+      document.querySelector(field).value = value;
+      document.querySelector(field).dispatchEvent(new Event('input'));
+    }
+  });
+  await page.goBack();
+  assert.equal(await page.inputValue('#notes-text'), 'new');
+  assert.equal(await page.inputValue('#pick-list'), 'new\nlist');
+});
+
+test('notes and choices are read again when the browser brings the page back as it was left', async () => {
+  // A stand-in for that: nothing tells the page about the change, and then the browser's own event comes.
+  const comeBack = () => page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.fill('#notes-text', 'old');
+  await page.fill('#pick-list', 'old\nlist');
+  await page.evaluate(() => {
+    localStorage.setItem('little-tools.notes', 'new');
+    localStorage.setItem('little-tools.pick', 'new\nlist');
+  });
+  await comeBack();
+  assert.equal(await page.inputValue('#notes-text'), 'new');
+  assert.equal(await page.inputValue('#pick-list'), 'new\nlist');
+  // Text that couldn't be saved is nowhere else, so it stays.
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.fill('#notes-text', 'only here');
+  await page.fill('#pick-list', 'only\nhere');
+  await comeBack();
+  assert.equal(await page.inputValue('#notes-text'), 'only here');
+  assert.equal(await page.inputValue('#pick-list'), 'only\nhere');
+});
+
 // A stand-in for the clipboard, which each browser guards its own way. `copied` has what was put there.
 const fakeClipboard = (kind) => page.evaluate((kind) => {
   window.copied = [];
