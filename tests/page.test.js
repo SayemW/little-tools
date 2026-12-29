@@ -592,6 +592,19 @@ test('days moves From on to the new day in a tab left open, unless it was change
   assert.deepEqual(await comeBackAt('2026-12-26T08:00:00'), ['2026-12-01', '30 days']);
 });
 
+test('days moves From on past midnight in a window that stays in view, unless it was changed', async () => {
+  await page.clock.install({ time: new Date('2026-12-24T23:58:30') });
+  await page.reload();
+  await page.fill('#days-to', '2026-12-31');
+  await page.clock.runFor(60000);
+  assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-24', '7 days']);
+  await page.clock.runFor(120000);
+  assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-25', '6 days']);
+  await page.fill('#days-from', '2026-12-01');
+  await page.clock.runFor(24 * 60 * 60000);
+  assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-01', '30 days']);
+});
+
 test('pick chooses each line alike, skips empty lines and counts the picks', async () => {
   await page.fill('#pick-list', 'Ana\n\n  Ben \n   \nCleo\n');
   const seen = await page.evaluate(() => {

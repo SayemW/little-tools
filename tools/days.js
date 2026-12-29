@@ -37,16 +37,23 @@
   };
 
   // Today where you are, which can be another day than in UTC.
+  let today;
   const startToday = () => {
     const now = new Date();
-    from.valueAsNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    // Set only on a new day, as setting it again would disturb a date that's being typed.
+    if (day === today) return;
+    from.valueAsNumber = today = day;
     update();
   };
 
   // A tab can stay open for days, so From moves on to the new today, unless you've changed it.
+  // It looks every minute too, for a window that stays in view past midnight.
   let changed = false;
+  const moveOn = () => { if (!changed && !document.hidden) startToday(); };
   ['input', 'change'].forEach((type) => from.addEventListener(type, () => { changed = true; }));
-  document.addEventListener('visibilitychange', () => { if (!changed && !document.hidden) startToday(); });
+  document.addEventListener('visibilitychange', moveOn);
+  setInterval(moveOn, 60000);
 
   // Some browsers send only one of these when a date is picked.
   [from, to].forEach((input) => ['input', 'change'].forEach((type) => input.addEventListener(type, update)));
