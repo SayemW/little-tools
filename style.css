@@ -73,6 +73,9 @@ input, select, textarea {
   font-size: 1.1rem;
 }
 
+/* Native date controls can keep an intrinsic width on narrow Safari screens. */
+input[type="date"] { min-width: 0; max-width: 100%; }
+
 /* Browsers draw dropdowns each their own way, so this draws its own arrow, from two triangles. */
 select {
   appearance: none;
