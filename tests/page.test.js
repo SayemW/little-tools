@@ -536,7 +536,37 @@ test('pick asks for two choices, and forgets the pick when the list changes', as
   assert.match(await text('#pick-result'), /^(Ana|Ben)$/);
   assert.equal(await text('#pick-note'), 'Pick 1, from 2 choices.');
   await page.fill('#pick-list', 'Ana\nBen\nCleo');
+  assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', 'Saved in this browser.']);
+});
+
+test('pick remembers the choices after a reload, and in another tab', async () => {
+  await page.fill('#pick-list', 'Ana\nBen');
+  const other = await context.newPage();
+  await other.goto(url);
+  assert.equal(await other.inputValue('#pick-list'), 'Ana\nBen');
+  await other.click('#pick-go');
+  await page.fill('#pick-list', 'Ana\nBen\nCleo <b>');
+  await other.waitForFunction(() => document.querySelector('#pick-list').value === 'Ana\nBen\nCleo <b>');
+  assert.equal(await other.locator('#pick-result').textContent(), '–', 'the pick came from the old list');
+  // Another tool's save in the other tab leaves the list alone. It's saved without typing: with two tabs open,
+  // Firefox can send typed text to the field that had the focus before.
+  await other.evaluate(() => localStorage.setItem('little-tools.notes', 'milk'));
+  await page.waitForFunction(() => document.querySelector('#notes-text').value === 'milk');
+  assert.equal(await page.inputValue('#pick-list'), 'Ana\nBen\nCleo <b>');
+  await page.reload();
+  assert.equal(await page.inputValue('#pick-list'), 'Ana\nBen\nCleo <b>');
   assert.deepEqual([await text('#pick-result'), await text('#pick-note')], ['–', '']);
+});
+
+test('pick works when nothing can be saved, and does not say it was', async () => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } });
+  });
+  await page.reload();
+  await page.fill('#pick-list', 'Ana\nBen');
+  assert.equal(await text('#pick-note'), '');
+  await page.click('#pick-go');
+  assert.match(await text('#pick-result'), /^(Ana|Ben)$/);
 });
 
 test('pick shows markup as text, and a long choice fits a phone', async () => {
