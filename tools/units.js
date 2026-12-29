@@ -38,6 +38,10 @@
   // Six digits that count, and always the whole part: 0.000621371, 3.10686, 1,609,344.
   // Two decimals are plenty for a temperature.
   const show = (value) => {
+    // Below this, even 20 decimal places cannot show six significant digits.
+    if (!isTemperature() && value > 0 && value < 1e-15) {
+      return value.toLocaleString(undefined, { notation: 'scientific', maximumSignificantDigits: 6 });
+    }
     const size = value ? Math.floor(Math.log10(Math.abs(value))) : 0;
     const decimals = isTemperature() ? 2 : Math.min(20, Math.max(2, 5 - size));
     // "|| 0" turns a rounded -0 into 0.
