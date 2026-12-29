@@ -90,6 +90,23 @@ test('timer pauses silently, resumes and resets', async () => {
   assert.equal(await text('#timer-go'), 'Start');
 });
 
+test('Pause after the deadline finishes the timer before the next tick', async () => {
+  const now = new Date('2027-01-05T12:00:00Z');
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now.getTime() + 1000);
+  await setTimer('0', '2');
+  await page.click('h1');
+  await page.evaluate(() => document.querySelector('#timer-go').click());
+  await page.clock.setSystemTime(now.getTime() + 3001);
+  assert.equal(await text('#timer-go'), 'Pause');
+
+  await page.evaluate(() => document.querySelector('#timer-go').click());
+  assert.deepEqual(
+    [await text('#timer-left'), await text('#timer-go'), await text('#timer-note'), await page.title()],
+    ['0:00', 'Stop', "Time's up!", "Time's up! · Little tools"],
+  );
+});
+
 test('timer takes more than 59 seconds', async () => {
   await setTimer('0', '90');
   assert.equal(await text('#timer-left'), '1:30');
