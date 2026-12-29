@@ -311,6 +311,15 @@ test('tip splits evenly, and takes a comma', async () => {
   assert.equal(await text('#tip-note'), '');
 });
 
+test('tip rounds an exact half cent up', async () => {
+  await page.fill('#tip-bill', '3.75');
+  await page.fill('#tip-percent', '9.199');
+  assert.equal(await text('#tip-tip'), '0.34');
+
+  await page.fill('#tip-percent', '9,2');
+  assert.deepEqual([await text('#tip-tip'), await text('#tip-total'), await text('#tip-each')], ['0.35', '4.10', '2.05']);
+});
+
 test('tip says who covers the odd cents', async () => {
   await page.fill('#tip-bill', '100');
   await page.fill('#tip-percent', '0');
