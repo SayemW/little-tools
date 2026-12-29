@@ -175,6 +175,136 @@ test('timer runs when the browser refuses to keep the screen on', async () => {
   await page.waitForFunction(() => document.querySelector('#timer-note').textContent === "Time's up!");
 });
 
+// A stand-in for a browser that blocks sound until the page is tapped, from the next load on.
+// Its clock stands still until then. `booked` has how many seconds ahead each note was booked.
+const blockSound = () => page.addInitScript(() => {
+  window.booked = [];
+  let tapped = false;
+  const waiting = [];
+  document.addEventListener('pointerdown', () => { tapped = true; }, true);
+  window.AudioContext = class {
+    state = 'suspended';
+    currentTime = 0;
+    resume() {
+      return new Promise((resolve) => {
+        waiting.push(resolve);
+        if (!tapped) return;
+        this.state = 'running';
+        waiting.splice(0).forEach((done) => done());
+      });
+    }
+    createGain() {
+      const nothing = () => {};
+      return { gain: { setValueAtTime: nothing, linearRampToValueAtTime: nothing, exponentialRampToValueAtTime: nothing }, connect: (to) => to };
+    }
+    createOscillator() {
+      return { frequency: {}, connect: (to) => to, disconnect() {}, stop() {}, start: (at) => booked.push(at - this.currentTime) };
+    }
+  };
+});
+const timerSays = (words) => page.waitForFunction((w) => document.querySelector('#timer-note').textContent === w, words);
+const TAP = 'Tap the page so the timer can ring.';
+
+test('timer carries on after a reload, and rings', async () => {
+  await setTimer('0', '4');
+  await page.click('#timer-go');
+  await page.reload();
+  assert.equal(await text('#timer-go'), 'Pause');
+  await page.click('h1'); // in case this browser waits for a tap
+  await timerSays("Time's up!");
+  await page.waitForFunction(() => window.played >= 3);
+  await page.click('#timer-go');
+  assert.equal(await text('#timer-left'), '0:04');
+  await page.reload();
+  assert.equal(await text('#timer-note'), '');
+  assert.equal(await text('#timer-left'), '5:00');
+});
+
+test('timer stays paused after a reload, and Reset goes back to the time typed', async () => {
+  await setTimer('12', '0');
+  await page.click('#timer-go');
+  await page.click('#timer-go'); // Pause
+  const paused = await text('#timer-left');
+  await page.reload();
+  assert.deepEqual([await text('#timer-left'), await text('#timer-go'), await text('#timer-note')], [paused, 'Resume', 'Paused.']);
+  assert.ok(await page.isDisabled('#timer-min'));
+  await page.click('#timer-reset');
+  assert.equal(await text('#timer-left'), '12:00');
+  assert.ok(await page.isEnabled('#timer-min'));
+  await page.reload();
+  assert.equal(await text('#timer-go'), 'Start');
+});
+
+test('timer asks for a tap after a reload when sound is blocked, then books it for the time left', async () => {
+  await blockSound();
+  // A screen lock that's refused until the tap too. It's there before the page loads: Firefox gives the real one at once.
+  await page.addInitScript(() => {
+    let tapped = false;
+    document.addEventListener('pointerdown', () => { tapped = true; }, true);
+    window.locks = new Set();
+    const request = async () => {
+      if (!tapped) throw new DOMException('no', 'NotAllowedError');
+      const lock = { release: async () => { locks.delete(lock); } };
+      locks.add(lock);
+      return lock;
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  await page.click('#timer-go');
+  await page.reload();
+  assert.equal(await text('#timer-note'), TAP);
+  assert.deepEqual(await page.evaluate(() => booked), []);
+  await page.waitForTimeout(1200);
+  await page.click('h1');
+  await timerSays('Keeping the screen on.');
+  await held(1);
+  const booked = await page.evaluate(() => window.booked);
+  assert.equal(booked.length, 12);
+  assert.ok(booked[0] > 200 && booked[0] < 298.9, `booked ${booked[0]} s ahead`);
+});
+
+test('timer that ends before any tap says so, and a later tap sets off no sound', async () => {
+  await blockSound();
+  await setTimer('0', '3');
+  await page.click('#timer-go');
+  await page.reload();
+  assert.equal(await text('#timer-note'), TAP);
+  await timerSays("Time's up!");
+  await page.click('h1');
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => booked), []);
+  assert.equal(await text('#timer-note'), "Time's up!");
+});
+
+const saveTimer = (value) => page.evaluate((v) => sessionStorage.setItem('little-tools.timer', v), value);
+
+test('timer says once when it ended while the page was gone', async () => {
+  const now = new Date(2027, 0, 5, 14, 30).getTime();
+  await page.clock.setFixedTime(now);
+  for (const [ago, words] of [[25 * 60e3, /ended at 2:05\sPM/], [2 * 864e5, /ended on January 3.* 2:30\sPM/]]) {
+    await saveTimer(JSON.stringify({ state: 'running', endsAt: now - ago, remaining: 0, min: '12', sec: '0' }));
+    await page.reload();
+    assert.match(await text('#timer-note'), words);
+    assert.deepEqual([await text('#timer-left'), await text('#timer-go')], ['12:00', 'Start']);
+    await page.reload();
+    assert.equal(await text('#timer-note'), '');
+  }
+});
+
+test('timer ignores a saved value it cannot read, and runs when nothing can be saved', async () => {
+  for (const bad of ['{', 'null', '7', '{"state":"running"}', '{"state":"paused","remaining":-1}', '{"state":"running","endsAt":1e300}']) {
+    await saveTimer(bad);
+    await page.reload();
+    assert.deepEqual([await text('#timer-left'), await text('#timer-go'), await text('#timer-note')], ['5:00', 'Start', ''], bad);
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('no', 'SecurityError'); } });
+  });
+  await page.reload();
+  await page.click('#timer-go');
+  assert.equal(await text('#timer-go'), 'Pause');
+});
+
 test('tip splits evenly, and takes a comma', async () => {
   await page.fill('#tip-bill', '80,00');
   assert.deepEqual([await text('#tip-tip'), await text('#tip-total'), await text('#tip-each')], ['12.00', '92.00', '46.00']);

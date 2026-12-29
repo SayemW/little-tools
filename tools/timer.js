@@ -4,6 +4,8 @@
   const card = $('timer'), min = $('timer-min'), sec = $('timer-sec');
   const left = $('timer-left'), go = $('timer-go'), note = $('timer-note');
   const pageTitle = document.title;
+  const KEY = 'little-tools.timer';
+  const LONGEST = (999 * 60 + 999) * 1000;
 
   let state = 'ready'; // ready, running, paused or done
   let endsAt = 0;      // when running: ms, on the clock
@@ -12,6 +14,8 @@
   let audio = null;
   let chime = null;    // { at, notes }: the sound, already booked on the audio clock
   let awake = null;    // when running or ringing: a promise of the lock that keeps the screen on, or of null
+  let held = false;    // when running: whether that lock is really there
+  let muted = false;   // when running: after a reload, until the browser allows sound
   let ringing = null;  // when done: lets the screen sleep once the sound is over
 
   const chosen = () => {
@@ -32,7 +36,8 @@
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     audio ||= new Audio();
-    audio.resume();
+    // Firefox rejects this when the page is reloaded before the sound is ready.
+    audio.resume().catch(() => {});
     const at = audio.currentTime + seconds;
     const notes = [];
     for (let round = 0; round < 4; round++) {
@@ -57,6 +62,27 @@
     chime = null;
   };
 
+  // After a reload, the sound may have to wait for a tap. The audio clock stands still until then,
+  // so the chime is booked once it really runs, from the time that's left.
+  const askForSound = () => {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    audio ||= new Audio();
+    muted = true;
+    audio.resume().then(() => {
+      if (!muted || audio.state !== 'running') return;
+      muted = false;
+      bookChime(Math.max(0, endsAt - Date.now()) / 1000);
+      if (!held) keepAwake();
+      showRunning();
+    }).catch(() => {});
+  };
+
+  const showRunning = () => {
+    if (state !== 'running') return;
+    note.textContent = muted ? 'Tap the page so the timer can ring.' : held ? 'Keeping the screen on.' : '';
+  };
+
   // A phone that locks its screen puts the page to sleep, and the timer then rings late.
   // Some browsers have no such lock, or refuse it, as in battery saver: the timer runs without it.
   const keepAwake = async () => {
@@ -65,18 +91,43 @@
     const lock = await asked;
     // The answer can come after Pause or Reset. letSleep has then let this lock go already.
     if (!lock || awake !== asked || state !== 'running') return;
-    note.textContent = 'Keeping the screen on.';
+    held = true;
+    showRunning();
     // The browser can take it back, as when the battery runs low.
-    lock.onrelease = () => { if (awake === asked && state === 'running') note.textContent = ''; };
+    lock.onrelease = () => { if (awake === asked) { held = false; showRunning(); } };
   };
 
   const letSleep = () => {
     awake?.then((lock) => lock?.release());
     awake = null;
+    held = false;
+  };
+
+  // Kept for this tab only, so that another tab doesn't ring too.
+  const save = () => {
+    try {
+      if (state === 'running' || state === 'paused') {
+        sessionStorage.setItem(KEY, JSON.stringify({ state, endsAt, remaining, min: min.value, sec: sec.value }));
+      } else {
+        sessionStorage.removeItem(KEY);
+      }
+    } catch { /* The timer works without it, but a reload stops it. */ }
+  };
+
+  const saved = () => {
+    try {
+      const was = JSON.parse(sessionStorage.getItem(KEY));
+      const ms = was.state === 'running' ? was.endsAt - Date.now() : was.state === 'paused' ? was.remaining : NaN;
+      return Number.isFinite(ms) && ms <= LONGEST && (was.state === 'running' || ms >= 0) ? was : null;
+    } catch {
+      return null;
+    }
   };
 
   const set = (next, message = '') => {
     state = next;
+    if (state !== 'running') muted = false;
+    save();
     clearInterval(ticking);
     if (state === 'running') ticking = setInterval(tick, 200);
     clearTimeout(ringing);
@@ -88,6 +139,7 @@
     min.disabled = sec.disabled = state === 'running' || state === 'paused';
     go.textContent = { ready: 'Start', running: 'Pause', paused: 'Resume', done: 'Stop' }[state];
     note.textContent = message;
+    showRunning();
   };
 
   const tick = () => {
@@ -110,6 +162,35 @@
     cancelChime();
     set('ready');
     show(chosen());
+  };
+
+  // Today, the time is enough. A browser can also bring a tab back days later.
+  const when = (ms) => {
+    const then = new Date(ms), time = { hour: 'numeric', minute: '2-digit' };
+    return then.toDateString() === new Date().toDateString()
+      ? `at ${then.toLocaleTimeString([], time)}`
+      : `on ${then.toLocaleString([], { month: 'long', day: 'numeric', ...time })}`;
+  };
+
+  // Picks up the timer this tab had before a reload.
+  const restore = () => {
+    const was = saved();
+    if (!was) return reset();
+    min.value = was.min;
+    sec.value = was.sec;
+    if (was.state === 'paused') {
+      remaining = was.remaining;
+      set('paused', 'Paused.');
+      show(remaining);
+    } else if (was.endsAt > Date.now()) {
+      endsAt = was.endsAt;
+      askForSound();
+      set('running');
+      show(endsAt - Date.now());
+    } else {
+      reset();
+      note.textContent = `The timer ended ${when(was.endsAt)}, while this page was closed.`;
+    }
   };
 
   $('timer-form').addEventListener('submit', (event) => {
@@ -137,5 +218,9 @@
     // The browser drops the lock when the page is hidden, so take it again on coming back.
     if (state === 'running' && !document.hidden) keepAwake();
   });
-  reset();
+  // iPhones send no click for a tap beside the buttons, so this listens for the others too.
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach((type) => {
+    document.addEventListener(type, () => { if (muted) askForSound(); }, true);
+  });
+  restore();
 })();

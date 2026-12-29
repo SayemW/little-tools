@@ -5,7 +5,7 @@ One web page with a few small, handy tools, each on its own card. It opens by do
 
 The tools:
 
-- a timer that plays a sound when it ends
+- a timer that plays a sound when it ends, and carries on after a reload
 - a tip splitter: the bill, the tip and how many people
 - a notes pad that remembers what you typed, and copies it or saves it as a file
 - a unit converter: length, weight, temperature and volume
