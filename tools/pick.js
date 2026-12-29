@@ -4,14 +4,19 @@
   const KEY = 'little-tools.pick';
   const $ = (id) => document.getElementById(id);
   const list = $('pick-list'), result = $('pick-result'), note = $('pick-note');
+  const cantSave = "This browser couldn't save your choices.";
   let picks = 0;
   // Whether the last save failed: what's in the list is then nowhere else.
   let unsaved = false;
 
+  const tell = (message = '') => {
+    note.textContent = [message, unsaved && cantSave].filter(Boolean).join(' ');
+  };
+
   const clear = () => {
     picks = 0;
     result.textContent = '–';
-    note.textContent = '';
+    tell();
   };
 
   const show = (saved) => {
@@ -31,13 +36,13 @@
     const choices = list.value.split('\n').map((line) => line.trim()).filter(Boolean);
     if (choices.length < 2) {
       clear();
-      note.textContent = 'Type at least two choices, one per line.';
+      tell('Type at least two choices, one per line.');
       return;
     }
     result.textContent = choices[Math.floor(Math.random() * choices.length)];
     // The same choice can come up twice in a row: the count shows that the button did something.
     picks++;
-    note.textContent = `Pick ${picks.toLocaleString()}, from ${choices.length.toLocaleString()} choices.`;
+    tell(`Pick ${picks.toLocaleString()}, from ${choices.length.toLocaleString()} choices.`);
   });
 
   list.addEventListener('input', () => {
@@ -46,15 +51,21 @@
     try {
       localStorage.setItem(KEY, list.value);
       unsaved = false;
-      note.textContent = 'Saved in this browser.';
-    } catch { unsaved = true; /* As above. */ }
+      tell('Saved in this browser.');
+    } catch {
+      unsaved = true;
+      tell();
+    }
   });
 
   // Typed in another tab: show it here too, so this tab doesn't save over it with an old list.
   window.addEventListener('storage', (event) => {
     if (event.key !== KEY && event.key !== null) return;
+    if (unsaved) {
+      unsaved = false;
+      tell();
+    }
     show(event.newValue ?? '');
-    unsaved = false;
   });
 
   // After Back, the browser can show the page as it was left, without running this script again.
