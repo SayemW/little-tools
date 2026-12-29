@@ -237,9 +237,21 @@ test('timer stays paused after a reload, and Reset goes back to the time typed',
 
 test('timer asks for a tap after a reload when sound is blocked, then books it for the time left', async () => {
   await blockSound();
+  // A screen lock that's refused until the tap too. It's there before the page loads: Firefox gives the real one at once.
+  await page.addInitScript(() => {
+    let tapped = false;
+    document.addEventListener('pointerdown', () => { tapped = true; }, true);
+    window.locks = new Set();
+    const request = async () => {
+      if (!tapped) throw new DOMException('no', 'NotAllowedError');
+      const lock = { release: async () => { locks.delete(lock); } };
+      locks.add(lock);
+      return lock;
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
   await page.click('#timer-go');
   await page.reload();
-  await fakeLock();
   assert.equal(await text('#timer-note'), TAP);
   assert.deepEqual(await page.evaluate(() => booked), []);
   await page.waitForTimeout(1200);
