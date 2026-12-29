@@ -26,7 +26,9 @@
   const show = (ms) => {
     const s = Math.ceil(ms / 1000);
     left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    document.title = state === 'running' ? `${left.textContent} · ${pageTitle}` : pageTitle;
+    // Seen from another tab too, even with the sound off.
+    const news = { running: left.textContent, done: "Time's up!" }[state];
+    document.title = news ? `${news} · ${pageTitle}` : pageTitle;
   };
 
   // Browsers slow a hidden tab's timers to as little as once a minute, but not the audio clock,
