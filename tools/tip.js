@@ -25,8 +25,8 @@
   const problem = (cents, rate, count) => {
     if (!bill.value.trim()) return 'Type the bill to see the split.';
     if (!(cents <= 1e11)) return 'Type the bill as a number, like 1234.50.';
-    if (!(rate <= 1000)) return 'Type the tip as a number, like 15.';
-    if (!(Number.isInteger(count) && count >= 1 && count <= 1000)) return 'People is a whole number, 1 or more.';
+    if (!(rate <= 1000)) return 'Type a tip percentage from 0 to 1000.';
+    if (!(Number.isInteger(count) && count >= 1 && count <= 1000)) return 'For People, type a whole number from 1 to 1000.';
     return '';
   };
 
