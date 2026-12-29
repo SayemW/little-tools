@@ -5,6 +5,7 @@
 // On a machine without one: pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const playwright = require('playwright');
@@ -206,6 +207,83 @@ test('notes are there after a reload, and in another tab', async () => {
   await other.waitForFunction(() => document.querySelector('#notes-text').value === 'milk\neggs <b>');
   await page.reload();
   assert.equal(await page.inputValue('#notes-text'), 'milk\neggs <b>');
+});
+
+// A stand-in for the clipboard, which each browser guards its own way. `copied` has what was put there.
+const fakeClipboard = (kind) => page.evaluate((kind) => {
+  window.copied = [];
+  const writeText = async (words) => {
+    if (kind === 'refuses') throw new DOMException('no', 'NotAllowedError');
+    copied.push(words);
+  };
+  Object.defineProperty(navigator, 'clipboard', { value: kind === 'missing' ? undefined : { writeText } });
+}, kind);
+const noteSays = (pattern) => page.waitForFunction(
+  (source) => new RegExp(source).test(document.querySelector('#notes-note').textContent), pattern.source);
+
+test('notes are copied whole', async () => {
+  await fakeClipboard('works');
+  await page.fill('#notes-text', '  milk\ncafé 🥐\n');
+  await page.click('#notes-copy');
+  await noteSays(/^Copied\.$/);
+  assert.deepEqual(await page.evaluate(() => copied), ['  milk\ncafé 🥐\n']);
+});
+
+test('notes are selected to copy by hand when the browser has no clipboard, or refuses it', async () => {
+  for (const kind of ['refuses', 'missing']) {
+    await page.reload();
+    await fakeClipboard(kind);
+    await page.fill('#notes-text', 'milk\neggs');
+    await page.click('#notes-copy');
+    await noteSays(/didn't allow copying/);
+    assert.equal(await page.evaluate(() => {
+      const box = document.activeElement;
+      return box.value.slice(box.selectionStart, box.selectionEnd);
+    }), 'milk\neggs', kind);
+  }
+});
+
+test('notes are saved as a file with the local date, exactly as typed', async () => {
+  // 11:30 UTC on 4 January is already the 5th in Auckland.
+  const far = await browser.newContext({ timezoneId: 'Pacific/Auckland', locale: 'en-US' });
+  try {
+    const there = await far.newPage();
+    await there.clock.setFixedTime(new Date('2027-01-04T11:30:00Z'));
+    await there.goto(url);
+    await there.fill('#notes-text', '  milk\ncafé 🥐\n');
+    const [download] = await Promise.all([there.waitForEvent('download'), there.click('#notes-save')]);
+    assert.equal(download.suggestedFilename(), 'notes-2027-01-05.txt');
+    assert.equal(await readFile(await download.path(), 'utf8'), '  milk\ncafé 🥐\n');
+    assert.equal(await there.locator('#notes-note').textContent(), 'Saving as notes-2027-01-05.txt.');
+  } finally {
+    await far.close();
+  }
+});
+
+test('notes ask for some text when there is nothing to copy or save', async () => {
+  await fakeClipboard('works');
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  for (const empty of ['', ' \n\n ']) for (const button of ['#notes-copy', '#notes-save']) {
+    await page.fill('#notes-text', 'milk');
+    await page.fill('#notes-text', empty);
+    await page.click(button);
+    assert.equal(await text('#notes-note'), 'Type a note first.', button);
+  }
+  await page.waitForTimeout(300);
+  assert.equal(downloads, 0);
+  assert.deepEqual(await page.evaluate(() => copied), []);
+});
+
+test('notes warn again after a copy when the browser is not saving them', async () => {
+  await fakeClipboard('works');
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.fill('#notes-text', 'milk');
+  await noteSays(/isn't saving/);
+  await page.click('#notes-copy');
+  await noteSays(/^Copied\.$/);
+  await page.fill('#notes-text', 'milk, eggs');
+  await noteSays(/isn't saving/);
 });
 
 const convert = async (kind, amount, from, to) => {
