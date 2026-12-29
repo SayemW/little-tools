@@ -458,6 +458,14 @@ test('units shows the amount as it read it, and swaps', async () => {
   assert.equal(await text('#units-result'), '0.015 m');
 });
 
+test('units keeps six significant digits for tiny nonzero lengths', async () => {
+  assert.equal(await convert('Length', '0.000000000000001', 'millimeters', 'miles'), '6.21371E-22 mi');
+  assert.equal(await text('#units-given'), '0.000000000000001 mm =');
+  assert.equal(await convert('Length', '0.0000000000000001234567', 'meters', 'centimeters'), '0.0000000000000123457 cm');
+  assert.equal(await text('#units-given'), '1.23457E-16 m =');
+  assert.equal(await convert('Length', '0', 'millimeters', 'miles'), '0 mi');
+});
+
 test('units shows no number for an amount it cannot use', async () => {
   for (const [kind, bad] of [['Length', ''], ['Length', 'x'], ['Length', '1,234.5'], ['Length', '-1'],
     ['Length', '9999999999999'], ['Temperature', '-274']]) {
