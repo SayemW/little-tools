@@ -61,9 +61,9 @@
 
   // Typed in another tab: show it here too, so this tab doesn't save over it with old text.
   window.addEventListener('storage', (event) => {
+    if (unsaved) return; // Keep the only copy of the draft.
     if (event.key !== KEY && event.key !== null) return;
     text.value = event.newValue ?? '';
-    unsaved = false;
   });
 
   // After Back, the browser can show the page as it was left, without running this script again.

@@ -60,11 +60,8 @@
 
   // Typed in another tab: show it here too, so this tab doesn't save over it with an old list.
   window.addEventListener('storage', (event) => {
+    if (unsaved) return; // Keep the only copy of the draft.
     if (event.key !== KEY && event.key !== null) return;
-    if (unsaved) {
-      unsaved = false;
-      tell();
-    }
     show(event.newValue ?? '');
   });
 
