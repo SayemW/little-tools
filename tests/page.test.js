@@ -376,7 +376,7 @@ test('tip explains the limits and accepts both maximums', async () => {
 });
 
 test('tip shows no numbers for input it cannot read', async () => {
-  for (const [id, bad] of [['#tip-bill', '1,234.50'], ['#tip-bill', '1,234'], ['#tip-bill', '1.234'], ['#tip-percent', 'x'], ['#tip-people', '0'], ['#tip-people', '1.5']]) {
+  for (const [id, bad] of [['#tip-bill', '1,234.50'], ['#tip-bill', '1,234'], ['#tip-bill', '1.234'], ['#tip-percent', 'x'], ['#tip-people', '0'], ['#tip-people', '1.5'], ['#tip-people', '1,000'], ['#tip-people', '1.000'], ['#tip-people', '2.0'], ['#tip-people', '2.']]) {
     await page.fill('#tip-bill', '10');
     await page.fill('#tip-percent', '15');
     await page.fill('#tip-people', '2');

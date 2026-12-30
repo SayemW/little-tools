@@ -6,6 +6,11 @@
   // Takes 12.50 and 12,50. Anything else is NaN, not a guess.
   const decimal = (input) => input.value.trim().replace(',', '.');
   const number = (text) => /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  // People is always a whole number, so commas and decimals like 1,000 or 2.0 are rejected.
+  const whole = (input) => {
+    const text = input.value.trim();
+    return /^\d+$/.test(text) ? Number(text) : NaN;
+  };
 
   // A third decimal in a bill is most likely a thousand, as in 1,234 or 1.234: ask, don't guess.
   const billCents = () => (/[.,]\d{3}/.test(bill.value) ? NaN : Math.round(number(decimal(bill)) * 100));
@@ -31,7 +36,7 @@
   };
 
   const update = () => {
-    const cents = billCents(), rate = decimal(percent), count = number(decimal(people));
+    const cents = billCents(), rate = decimal(percent), count = whole(people);
     let note = problem(cents, number(rate), count);
     let tip = '–', total = '–', each = '–';
     if (!note) {
