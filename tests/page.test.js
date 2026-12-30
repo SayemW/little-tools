@@ -395,6 +395,27 @@ test('notes are there after a reload, and in another tab', async () => {
   assert.equal(await page.inputValue('#notes-text'), 'milk\neggs <b>');
 });
 
+test('another tab cannot replace unsaved notes or choices until saving works again', async () => {
+  const update = () => page.evaluate(() => {
+    for (const key of ['little-tools.notes', 'little-tools.pick']) {
+      dispatchEvent(new StorageEvent('storage', { key, newValue: 'other tab' }));
+    }
+  });
+  await page.evaluate(() => {
+    window.originalSave = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  });
+  const fields = ['#notes-text', '#pick-list'];
+  for (const field of fields) await page.fill(field, 'only here');
+  await update();
+  for (const field of fields) assert.equal(await page.inputValue(field), 'only here');
+
+  await page.evaluate(() => { Storage.prototype.setItem = window.originalSave; });
+  for (const field of fields) await page.fill(field, 'saved');
+  await update();
+  for (const field of fields) assert.equal(await page.inputValue(field), 'other tab');
+});
+
 test('notes and choices changed in another tab are there after Back, not the old ones', async () => {
   await page.fill('#notes-text', 'old');
   await page.fill('#pick-list', 'old\nlist');
