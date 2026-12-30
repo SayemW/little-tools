@@ -53,6 +53,8 @@
   const moveOn = () => { if (!changed && !document.hidden) startToday(); };
   ['input', 'change'].forEach((type) => from.addEventListener(type, () => { changed = true; }));
   document.addEventListener('visibilitychange', moveOn);
+  // A page brought back from the browser's back cache gets no visibility change, and its timer may be late.
+  window.addEventListener('pageshow', moveOn);
   setInterval(moveOn, 60000);
 
   // Some browsers send only one of these when a date is picked.

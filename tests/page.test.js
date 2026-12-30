@@ -659,6 +659,21 @@ test('days moves From on past midnight in a window that stays in view, unless it
   assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-01', '30 days']);
 });
 
+test('days moves From on at once when the browser brings the page back after midnight', async () => {
+  // A stand-in for a page restored from the browser's back cache, with no timer having run.
+  const comeBack = () => page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.clock.setFixedTime(new Date('2026-12-24T23:58:00'));
+  await page.reload();
+  await page.fill('#days-to', '2026-12-31');
+  await page.clock.setFixedTime(new Date('2026-12-25T08:00:00'));
+  await comeBack();
+  assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-25', '6 days']);
+  await page.fill('#days-from', '2026-12-01');
+  await page.clock.setFixedTime(new Date('2026-12-26T08:00:00'));
+  await comeBack();
+  assert.deepEqual([await page.inputValue('#days-from'), await text('#days-result')], ['2026-12-01', '30 days']);
+});
+
 test('pick chooses each line alike, skips empty lines and counts the picks', async () => {
   await page.fill('#pick-list', 'Ana\n\n  Ben \n   \nCleo\n');
   const seen = await page.evaluate(() => {
