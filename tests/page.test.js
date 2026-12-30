@@ -114,6 +114,21 @@ test('timer takes more than 59 seconds', async () => {
   assert.equal(await text('#timer-go'), 'Pause');
 });
 
+test('timer shows a dash for a preview it cannot start', async () => {
+  const canStart = () => page.evaluate(() => document.querySelector('#timer-go').form.checkValidity());
+  for (const [m, s] of [['1000', '0'], ['0', '1000'], ['1.5', '0'], ['0', '1.5'], ['-1', '0'], ['0', '-1']]) {
+    await setTimer(m, s);
+    assert.equal(await text('#timer-left'), '–', `${m} minutes ${s} seconds`);
+    assert.equal(await canStart(), false, `${m} minutes ${s} seconds`);
+  }
+  await setTimer('', '');
+  assert.equal(await text('#timer-left'), '0:00');
+  assert.equal(await canStart(), true);
+  await setTimer('2', '3');
+  assert.equal(await text('#timer-left'), '2:03');
+  assert.equal(await canStart(), true);
+});
+
 test('timer asks for a time when set to zero', async () => {
   await setTimer('0', '0');
   await page.click('#timer-go');

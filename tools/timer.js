@@ -25,7 +25,9 @@
 
   const show = (ms) => {
     const s = Math.ceil(ms / 1000);
-    left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    left.textContent = Number.isFinite(s)
+      ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      : '–';
     // Seen from another tab too, even with the sound off.
     const news = { running: left.textContent, done: "Time's up!" }[state];
     document.title = news ? `${news} · ${pageTitle}` : pageTitle;
@@ -167,7 +169,9 @@
   const reset = () => {
     cancelChime();
     set('ready');
-    show(chosen());
+    // The form's own rules decide what can start, so show a dash for a value it refuses.
+    const valid = min.validity.valid && sec.validity.valid;
+    show(valid ? chosen() : NaN);
   };
 
   // Today, the time is enough. A browser can also bring a tab back days later.
